@@ -412,6 +412,12 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">Klik angka Nilai Asli untuk mengubah nilai secara langsung</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 no-print">
+                            <button type="button" onclick="exportExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Download Excel
+                            </button>
                             <button type="button" onclick="loadSampleData()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
                                 Muat Contoh
                             </button>
@@ -1519,7 +1525,61 @@
         }
 
         /**
-         * Utility: Escape HTML to prevent XSS
+         * Export: Download Excel (.xlsx) File
+         */
+        function exportExcel() {
+            const computed = calculateCurvedData();
+            if (computed.length === 0) {
+                showToast('Tidak ada data untuk diunduh.', 'error');
+                return;
+            }
+
+            if (typeof XLSX === 'undefined') {
+                exportCSV();
+                return;
+            }
+
+            const s = getSettings();
+            const sorted = [...computed].sort((a, b) => a.newRank - b.newRank || a.name.localeCompare(b.name));
+            const methodNames = {
+                linear: 'Skala Linear (Interpolasi)',
+                sqrt: 'Kurva Akar Kuadrat',
+                normal: 'Distribusi Normal (Z-Score)',
+                flat: 'Tambah Poin Seragam'
+            };
+
+            const aoa = [
+                ['DAFTAR HASIL KATROL NILAI SISWA'],
+                [`Metode: ${methodNames[s.method] || s.method} | KKM: ${s.kkm}`],
+                [],
+                ['Peringkat', 'Nama Siswa', 'Nilai Asli', 'Nilai Katrol', 'Kenaikan', 'Status'],
+                ...sorted.map(item => [
+                    item.newRank,
+                    item.name,
+                    Number(item.raw),
+                    Number(item.curved.toFixed(s.decimals)),
+                    Number(item.diff.toFixed(s.decimals)),
+                    item.curved >= s.kkm ? 'Tuntas' : 'Remedial'
+                ])
+            ];
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = [
+                { wch: 11 },
+                { wch: 28 },
+                { wch: 13 },
+                { wch: 14 },
+                { wch: 13 },
+                { wch: 13 }
+            ];
+            XLSX.utils.book_append_sheet(wb, ws, 'Hasil Katrol Nilai');
+            XLSX.writeFile(wb, `hasil_katrol_nilai_${s.method}.xlsx`);
+            showToast('File Excel (.xlsx) berhasil diunduh.');
+        }
+
+        /**
+         * Utility: Escape HTML to Prevent XSS
          */
         function escapeHTML(str) {
             return String(str ?? '').replace(/[&<>'"]/g, tag => ({
@@ -1531,18 +1591,18 @@
             }[tag]));
         }
 
-        // Initialize safely whether DOMContentLoaded has already fired or not
+        /**
+         * Initialize Theme & Application on Load
+         */
         function initApp() {
-            try {
-                initTheme();
-                handleSettingsChange();
-            } catch (err) {
-                console.error('Gagal menginisialisasi aplikasi:', err);
-            }
+            initTheme();
+            handleSettingsChange();
         }
 
+        window.toggleTheme = toggleTheme;
+
         if (document.readyState === 'loading') {
-            window.addEventListener('DOMContentLoaded', initApp);
+            document.addEventListener('DOMContentLoaded', initApp);
         } else {
             initApp();
         }
