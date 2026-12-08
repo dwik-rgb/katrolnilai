@@ -700,7 +700,8 @@
             { name: "Lestari Handayani", raw: 85 }
         ];
 
-        let students = sampleStudentsData.map(s => ({ id: nextId++, ...s }));
+        // Mulai tanpa data awal (daftar siswa kosong saat aplikasi dibuka)
+        let students = [];
         let activeImportTab = 'split';
         let uploadedSheetRows = [];
 
